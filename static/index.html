@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roblox Soundex — Audio Compliance Studio</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --bg-elev: #111520;
+      --bg-card: rgba(18, 23, 36, 0.82);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-glow: rgba(56, 189, 248, 0.45);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --radius: 16px;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* Animated ambient orbs */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.25;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 420px; height: 420px; background: #0284c7; top: -120px; left: -100px; }
+    .orb-2 { width: 380px; height: 380px; background: #6366f1; bottom: -100px; right: -80px; animation-delay: -6s; }
+    .orb-3 { width: 260px; height: 260px; background: #10b981; top: 45%; left: 55%; opacity: 0.14; animation-delay: -11s; }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, -35px) scale(1.12); }
+    }
+
+    .container {
+      max-width: 940px;
+      margin: 0 auto;
+      padding: 28px 18px 110px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 26px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo-eq {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(99, 102, 241, 0.25));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      padding: 11px 9px;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.2);
+    }
+    .logo-eq span {
+      width: 4px;
+      border-radius: 4px;
+      background: linear-gradient(to top, var(--accent), var(--accent-2));
+      animation: eqBounce 1.1s ease-in-out infinite alternate;
+    }
+    .logo-eq span:nth-child(1) { height: 12px; animation-delay: 0s; }
+    .logo-eq span:nth-child(2) { height: 22px; animation-delay: 0.25s; }
+    .logo-eq span:nth-child(3) { height: 16px; animation-delay: 0.5s; }
+    .logo-eq span:nth-child(4) { height: 24px; animation-delay: 0.15s; }
+    @keyframes eqBounce {
+      0% { transform: scaleY(0.45); opacity: 0.7; }
+      100% { transform: scaleY(1); opacity: 1; }
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #f8fafc, #7dd3fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .pill-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+      backdrop-filter: blur(12px);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 8px var(--warn);
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.err { background: var(--err); box-shadow: 0 0 8px var(--err); }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+      animation: fadeSlideUp 0.35s ease-out;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed rgba(148, 163, 184, 0.3);
+      border-radius: 14px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      background: rgba(15, 23, 42, 0.45);
+      position: relative;
+      overflow: hidden;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.12);
+      transform: translateY(-2px);
+    }
+    .drop-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 1.5rem;
+      animation: pulseGlow 2.4s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+    }
+    .dropzone h2 { margin: 0 0 6px; font-size: 1.08rem; }
+    .dropzone p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+    .controls-row {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .check-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-label input[type="checkbox"] {
+      margin-top: 3px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #06101c;
+      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.28);
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(56, 189, 248, 0.42);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+      transform: translateY(-1px);
+    }
+    .btn-success {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #052e16;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.28);
+    }
+    .btn-success:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-top: 16px;
+      display: none;
+    }
+    .progress-wrap.active { display: block; }
+    .progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--ok));
+      background-size: 200% 100%;
+      animation: shimmer 1.5s linear infinite;
+      transition: width 0.25s ease;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .progress-text {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Alerts & Notices */
+    .alert {
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .alert-err { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.35); color: #fecaca; }
+    .alert-warn { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+    .alert-ok { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.35); color: #a7f3d0; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-pass { background: rgba(52, 211, 153, 0.16); color: var(--ok); }
+    .badge-fail { background: rgba(248, 113, 113, 0.16); color: var(--err); }
+
+    /* Duration Choice Panel */
+    .duration-panel {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(251, 191, 36, 0.07);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+    }
+    .mode-tabs {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0 14px;
+      flex-wrap: wrap;
+    }
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b0f19;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    /* Audio Preview */
+    .preview-box {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    audio {
+      width: 100%;
+      margin-top: 8px;
+      border-radius: 8px;
+    }
+
+    /* Floating Action Dock */
+    .floating-dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(15, 20, 32, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(18px);
+      z-index: 50;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+    .fab-btn {
+      white-space: nowrap;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .fab-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .fab-btn.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #06101c;
+    }
+    .fab-btn.success {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #052e16;
+    }
+    .fab-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .hidden { display: none !important; }
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    ul.plan-list {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      color: #cbd5e1;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-eq" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div>
+          <h1>Roblox Soundex</h1>
+          <p class="subtitle">Minimal-intervention audio compliance for Roblox uploads — no EQ, pitch, or loudness edits.</p>
+        </div>
+      </div>
+      <div class="pill-status" id="healthPill">
+        <span class="dot" id="healthDot"></span>
+        <span id="healthText">Checking engine...</span>
+      </div>
+    </header>
+
+    <div id="globalAlert" class="alert alert-err hidden"></div>
+
+    <!-- Upload Card -->
+    <section class="card">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload audio file">
+        <div class="drop-icon">♫</div>
+        <h2 id="dropTitle">Drop your audio file here or click to browse</h2>
+        <p>Supports .mp3, .ogg, .wav, .flac (plus .m4a, .aac, .opus, .aiff for conversion) &bull; Max 200 MB</p>
+        <input type="file" id="fileInput" class="hidden" accept=".mp3,.ogg,.wav,.flac,.m4a,.aac,.opus,.aiff,.aif,.wma,audio/*" />
+      </div>
+
+      <div class="controls-row">
+        <label class="check-label">
+          <input type="checkbox" id="ownershipCheck" />
+          <span>
+            <strong>Rights &amp; Licensing Confirmation (Required):</strong> I confirm that I own the rights or have proper licensing for both the sound recording and musical work, and understand this tool does not alter audio to evade copyright detection.
+          </span>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="stripMetadataCheck" />
+          <span>Remove metadata &amp; embedded cover art (optional, default off)</span>
+        </label>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="progress-text" id="progressText">Uploading &amp; analyzing...</div>
+      </div>
+    </section>
+
+    <!-- Analysis Card -->
+    <section class="card hidden" id="analysisCard">
+      <div class="section-title">
+        <span>Compliance Report</span>
+        <span class="badge" id="overallBadge"></span>
+      </div>
+
+      <div id="noticesBox"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rule</th>
+              <th>Status</th>
+              <th>Current</th>
+              <th>Roblox Policy</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="rulesBody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <strong style="font-size: 0.88rem; color: var(--muted);">Planned Minimal-Intervention Actions</strong>
+        <ul class="plan-list" id="planList"></ul>
+      </div>
+
+      <!-- Duration >= 420s Choice Panel -->
+      <div class="duration-panel hidden" id="durationPanel">
+        <strong>Duration &ge; 7 minutes (420s) — Explicit Choice Required</strong>
+        <p style="margin: 4px 0 8px; font-size: 0.85rem; color: #fde68a;">
+          Roblox Soundex never silently cuts audio. Choose how to handle the length:
+        </p>
+        <div class="mode-tabs">
+          <button type="button" class="btn btn-secondary" id="modeTrimBtn">Trim Range</button>
+          <button type="button" class="btn btn-secondary" id="modeSplitBtn">Split Into Parts</button>
+        </div>
+
+        <div id="trimInputs" class="input-grid hidden">
+          <div class="field">
+            <label for="trimStart">Start Time (seconds)</label>
+            <input type="number" id="trimStart" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="trimEnd">End Time (seconds, &lt; 420s span)</label>
+            <input type="number" id="trimEnd" min="1" step="0.1" value="415" />
+          </div>
+        </div>
+
+        <div id="splitInputs" class="hidden">
+          <div class="field">
+            <label for="splitPoints">Split Points in seconds (comma-separated, e.g. 240, 480)</label>
+            <input type="text" id="splitPoints" placeholder="e.g. 300" />
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary" id="convertBtn">Process &amp; Verify Audio</button>
+        <button type="button" class="btn btn-secondary" id="resetBtn">Start Over</button>
+      </div>
+    </section>
+
+    <!-- Result & Preview Card -->
+    <section class="card hidden" id="resultCard">
+      <div class="section-title">
+        <span>Ready for Roblox</span>
+        <span class="badge badge-pass" id="resultStatusBadge">Verified</span>
+      </div>
+      <div class="alert alert-ok" id="resultMessage"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Before</th>
+              <th>After</th>
+            </tr>
+          </thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <strong style="font-size: 0.88rem; color: var(--muted);">Actions Applied</strong>
+        <ul class="plan-list" id="actionsTakenList"></ul>
+      </div>
+
+      <div class="preview-box" id="previewContainer">
+        <strong style="font-size: 0.9rem;">Audio Preview</strong>
+        <div id="previewPlayers"></div>
+      </div>
+
+      <div style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <a id="downloadLink" class="btn btn-success" href="#" download>Download Roblox-Ready Audio</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Action Dock -->
+  <nav class="floating-dock" aria-label="Quick actions">
+    <button type="button" class="fab-btn" id="fabUpload">Upload</button>
+    <button type="button" class="fab-btn primary" id="fabConvert" disabled>Convert</button>
+    <button type="button" class="fab-btn" id="fabPreview" disabled>Preview</button>
+    <button type="button" class="fab-btn success" id="fabDownload" disabled>Download</button>
+    <button type="button" class="fab-btn" id="fabReset">Reset</button>
+  </nav>
+
+  <script>
+    const state = {
+      file: null,
+      jobId: null,
+      analysis: null,
+      result: null,
+      durationMode: "none",
+    };
+
+    const el = (id) => document.getElementById(id);
+    const dropzone = el("dropzone");
+    const fileInput = el("fileInput");
+    const ownershipCheck = el("ownershipCheck");
+    const stripMetadataCheck = el("stripMetadataCheck");
+    const progressWrap = el("progressWrap");
+    const progressBar = el("progressBar");
+    const progressText = el("progressText");
+    const globalAlert = el("globalAlert");
+    const analysisCard = el("analysisCard");
+    const resultCard = el("resultCard");
+    const durationPanel = el("durationPanel");
+
+    function showError(msg) {
+      globalAlert.textContent = msg;
+      globalAlert.classList.remove("hidden");
+    }
+
+    function clearError() {
+      globalAlert.classList.add("hidden");
+      globalAlert.textContent = "";
+    }
+
+    function setProgress(active, pct = 0, text = "") {
+      progressWrap.classList.toggle("active", active);
+      progressBar.style.width = `${pct}%`;
+      if (text) progressText.textContent = text;
+    }
+
+    function fmtMB(bytes) {
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        const dot = el("healthDot");
+        const txt = el("healthText");
+        if (data.status === "ok") {
+          dot.className = "dot ok";
+          txt.textContent = data.soxr_available ? "Engine Ready (soxr)" : "Engine Ready (swr)";
+        } else {
+          dot.className = "dot err";
+          txt.textContent = "ffmpeg/ffprobe missing";
+        }
+      } catch {
+        el("healthDot").className = "dot err";
+        el("healthText").textContent = "Backend unreachable";
+      }
+    }
+
+    async function handleFileSelected(file) {
+      clearError();
+      if (!file) return;
+      if (!ownershipCheck.checked) {
+        showError("Please confirm rights & licensing ownership before analyzing audio.");
+        fileInput.value = "";
+        return;
+      }
+
+      state.file = file;
+      state.jobId = null;
+      state.analysis = null;
+      state.result = null;
+      state.durationMode = "none";
+      analysisCard.classList.add("hidden");
+      resultCard.classList.add("hidden");
+      el("fabConvert").disabled = true;
+      el("fabPreview").disabled = true;
+      el("fabDownload").disabled = true;
+
+      el("dropTitle").textContent = file.name;
+      setProgress(true, 35, "Uploading & probing audio...");
+
+      const form = new FormData();
+      form.append("file", file);
+      form.append("ownership_confirmed", "true");
+
+      try {
+        const res = await fetch("/api/analyze", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Analysis failed.");
+
+        state.jobId = data.job_id;
+        state.analysis = data;
+        setProgress(false, 100, "");
+        renderAnalysis(data);
+      } catch (err) {
+        setProgress(false, 0, "");
+        showError(err.message || "Failed to analyze audio.");
+      }
+    }
+
+    function renderAnalysis(data) {
+      analysisCard.classList.remove("hidden");
+      el("fabConvert").disabled = false;
+
+      const badge = el("overallBadge");
+      if (!data.needs_conversion) {
+        badge.className = "badge badge-pass";
+        badge.textContent = "Compliant";
+      } else {
+        badge.className = "badge badge-fail";
+        badge.textContent = "Needs Adjustment";
+      }
+
+      const noticesBox = el("noticesBox");
+      noticesBox.innerHTML = "";
+      (data.notices || []).forEach((n) => {
+        const div = document.createElement("div");
+        div.className = "alert alert-warn";
+        div.textContent = n;
+        noticesBox.appendChild(div);
+      });
+
+      const tbody = el("rulesBody");
+      tbody.innerHTML = "";
+      data.rules.forEach((r) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${r.rule}</strong></td>
+          <td><span class="badge ${r.passed ? "badge-pass" : "badge-fail"}">${r.passed ? "PASS" : "FAIL"}</span></td>
+          <td>${r.actual}</td>
+          <td>${r.requirement}</td>
+          <td style="color: var(--muted);">${r.reason || "—"}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const planList = el("planList");
+      planList.innerHTML = "";
+      data.planned_actions.forEach((a) => {
+        const li = document.createElement("li");
+        li.textContent = a;
+        planList.appendChild(li);
+      });
+
+      if (data.requires_duration_choice) {
+        durationPanel.classList.remove("hidden");
+        const dur = data.metrics.duration_s;
+        el("trimStart").value = "0";
+        el("trimEnd").value = Math.min(415, Math.floor(dur)).toString();
+        // Auto-suggest equal split points < 415s
+        const parts = Math.ceil(dur / 400);
+        const pts = [];
+        for (let i = 1; i < parts; i++) pts.push(Math.round((dur / parts) * i));
+        el("splitPoints").value = pts.join(", ");
+        setDurationMode("trim");
+      } else {
+        durationPanel.classList.add("hidden");
+        state.durationMode = "none";
+      }
+
+      analysisCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function setDurationMode(mode) {
+      state.durationMode = mode;
+      el("trimInputs").classList.toggle("hidden", mode !== "trim");
+      el("splitInputs").classList.toggle("hidden", mode !== "split");
+      el("modeTrimBtn").className = mode === "trim" ? "btn btn-primary" : "btn btn-secondary";
+      el("modeSplitBtn").className = mode === "split" ? "btn btn-primary" : "btn btn-secondary";
+    }
+
+    async function runConversion() {
+      clearError();
+      if (!state.jobId) return;
+
+      const options = {
+        strip_metadata: stripMetadataCheck.checked,
+        duration_mode: state.durationMode,
+      };
+
+      if (state.durationMode === "trim") {
+        options.trim_start = parseFloat(el("trimStart").value || "0");
+        options.trim_end = parseFloat(el("trimEnd").value || "0");
+      } else if (state.durationMode === "split") {
+        const raw = el("splitPoints").value
+          .split(",")
+          .map((s) => parseFloat(s.trim()))
+          .filter((n) => !Number.isNaN(n) && n > 0);
+        options.split_points = raw;
+      }
+
+      el("convertBtn").disabled = true;
+      el("fabConvert").disabled = true;
+      setProgress(true, 65, "Processing with ffmpeg & verifying compliance...");
+
+      try {
+        const res = await fetch("/api/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ job_id: state.jobId, options }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Conversion failed.");
+
+        state.result = data;
+        setProgress(false, 100, "");
+        renderResult(data);
+      } catch (err) {
+        setProgress(false, 0, "");
+        showError(err.message || "Conversion failed.");
+      } finally {
+        el("convertBtn").disabled = false;
+        el("fabConvert").disabled = false;
+      }
+    }
+
+    function renderResult(data) {
+      resultCard.classList.remove("hidden");
+      el("resultMessage").textContent = data.message;
+      el("resultStatusBadge").textContent = data.status.toUpperCase();
+
+      const b = data.before;
+      const a = data.after;
+      const rows = [
+        ["Format / Codec", `${b.container} / ${b.codec}`, `${a.container} / ${a.codec}`],
+        ["File Size", fmtMB(b.size_bytes), fmtMB(a.size_bytes)],
+        ["Duration", `${b.duration_s}s`, `${a.duration_s}s`],
+        ["Sample Rate", `${b.sample_rate.toLocaleString()} Hz`, `${a.sample_rate.toLocaleString()} Hz`],
+        ["Channels", `${b.channels}`, `${a.channels}`],
+        ["Bitrate", b.bitrate ? `${Math.round(b.bitrate / 1000)} kbps` : "—", a.bitrate ? `${Math.round(a.bitrate / 1000)} kbps` : "—"],
+      ];
+
+      const cmp = el("compareBody");
+      cmp.innerHTML = "";
+      rows.forEach(([label, beforeVal, afterVal]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><strong>${label}</strong></td><td>${beforeVal}</td><td>${afterVal}</td>`;
+        cmp.appendChild(tr);
+      });
+
+      const actList = el("actionsTakenList");
+      actList.innerHTML = "";
+      data.actions_taken.forEach((act) => {
+        const li = document.createElement("li");
+        li.textContent = act;
+        actList.appendChild(li);
+      });
+
+      const previewPlayers = el("previewPlayers");
+      previewPlayers.innerHTML = "";
+      if (data.parts && data.parts.length > 0) {
+        data.parts.forEach((p) => {
+          const wrap = document.createElement("div");
+          wrap.style.marginTop = "10px";
+          wrap.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.84rem;">
+              <span>Part ${p.part_index}: <strong>${p.filename}</strong> (${fmtMB(p.metrics.size_bytes)}, ${p.metrics.duration_s}s)</span>
+              <a class="btn btn-secondary" style="padding:4px 10px;font-size:0.78rem;" href="${p.download_url}" download>Download Part</a>
+            </div>
+            <audio controls preload="metadata" src="${p.preview_url}"></audio>
+          `;
+          previewPlayers.appendChild(wrap);
+        });
+        el("downloadLink").textContent = "Download All Parts (.zip)";
+      } else {
+        const audio = document.createElement("audio");
+        audio.controls = true;
+        audio.preload = "metadata";
+        audio.src = data.preview_url;
+        previewPlayers.appendChild(audio);
+        el("downloadLink").textContent = `Download ${data.after.filename}`;
+      }
+
+      el("downloadLink").href = data.download_url;
+      el("fabPreview").disabled = false;
+      el("fabDownload").disabled = false;
+      resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function resetAll() {
+      clearError();
+      setProgress(false, 0, "");
+      state.file = null;
+      state.jobId = null;
+      state.analysis = null;
+      state.result = null;
+      state.durationMode = "none";
+      fileInput.value = "";
+      el("dropTitle").textContent = "Drop your audio file here or click to browse";
+      analysisCard.classList.add("hidden");
+      resultCard.classList.add("hidden");
+      el("fabConvert").disabled = true;
+      el("fabPreview").disabled = true;
+      el("fabDownload").disabled = true;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // Events
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+    });
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) handleFileSelected(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) handleFileSelected(fileInput.files[0]);
+    });
+
+    el("modeTrimBtn").addEventListener("click", () => setDurationMode("trim"));
+    el("modeSplitBtn").addEventListener("click", () => setDurationMode("split"));
+    el("convertBtn").addEventListener("click", runConversion);
+    el("resetBtn").addEventListener("click", resetAll);
+
+    // Floating dock actions
+    el("fabUpload").addEventListener("click", () => fileInput.click());
+    el("fabConvert").addEventListener("click", runConversion);
+    el("fabPreview").addEventListener("click", () => {
+      const firstAudio = el("previewPlayers").querySelector("audio");
+      if (firstAudio) {
+        firstAudio.scrollIntoView({ behavior: "smooth", block: "center" });
+        firstAudio.play().catch(() => {});
+      }
+    });
+    el("fabDownload").addEventListener("click", () => {
+      if (state.result && state.result.download_url) {
+        window.location.href = state.result.download_url;
+      }
+    });
+    el("fabReset").addEventListener("click", resetAll);
+
+    checkHealth();
+  </script>
+</body>
+</html>
