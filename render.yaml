@@ -2,7 +2,7 @@ services:
   - type: web
     name: roblox-soundex
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: PORT
