@@ -249,6 +249,19 @@ async def convert_audio(payload: ConvertRequest) -> ConvertResponse:
     )
 
 
+@app.get("/api/source/{job_id}")
+async def preview_source(job_id: str) -> FileResponse:
+    job_dir = get_job_dir(job_id)
+    meta = _load_job_meta(job_dir)
+    input_path = job_dir / meta["input_filename"]
+    if not input_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Original uploaded file is no longer available.",
+        )
+    return FileResponse(path=input_path, filename=f"{meta['orig_stem']}{meta['orig_ext']}")
+
+
 @app.get("/api/preview/{job_id}")
 async def preview_output(job_id: str) -> FileResponse:
     job_dir = get_job_dir(job_id)
