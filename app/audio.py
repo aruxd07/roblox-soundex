@@ -498,8 +498,10 @@ def _process_single_segment(
     if options.strip_metadata:
         actions_taken.append("Stripped metadata and embedded cover art.")
 
-    # Step 1: Passthrough if compliant and no trim/split
-    if all_passed and segment_bounds is None:
+    has_speed = abs(options.speed - 1.0) > 1e-3
+
+    # Step 1: Passthrough if compliant, no trim/split, and normal speed
+    if all_passed and segment_bounds is None and not has_speed:
         out_path = work_dir / f"{out_stem}{orig_ext}"
         if not options.strip_metadata and metrics.audio_stream_count == 1:
             shutil.copy2(input_path, out_path)
@@ -514,14 +516,14 @@ def _process_single_segment(
     if segment_bounds is not None:
         start_s, end_s = segment_bounds
         input_args.extend(["-ss", f"{start_s:.3f}", "-to", f"{end_s:.3f}"])
-        actions_taken.append(f"Selected segment {start_s:.2f}s -> {end_s:.2f}s.")
+        actions_taken.append(f"Trimmed/selected segment {start_s:.2f}s -> {end_s:.2f}s.")
 
-    # If format, sample rate, and channels are already valid and only trim/split was requested,
+    # If format, sample rate, channels, and speed are already valid and only trim/split was requested,
     # try stream copy first if size < 20 MB!
     format_ok = rules[0].passed
     sr_ok = rules[3].passed
     ch_ok = rules[4].passed
-    if segment_bounds is not None and format_ok and sr_ok and ch_ok:
+    if segment_bounds is not None and not has_speed and format_ok and sr_ok and ch_ok:
         copy_out = work_dir / f"{out_stem}{orig_ext}"
         _run_ffmpeg([*input_args, "-i", str(input_path), "-map", "0:a:0", "-c:a", "copy", *meta_args, str(copy_out)])
         if copy_out.stat().st_size < ROBLOX_MAX_SIZE_BYTES:
@@ -530,14 +532,24 @@ def _process_single_segment(
         copy_out.unlink(missing_ok=True)
 
     filter_args: list[str] = []
+    af_filters: list[str] = []
+
     # Step 2: Sample rate > 48k -> resample to 48000
     if metrics.sample_rate > ROBLOX_MAX_SAMPLE_RATE:
         if check_binaries()["soxr_available"]:
-            filter_args.extend(["-af", "aresample=48000:resampler=soxr"])
+            af_filters.append("aresample=48000:resampler=soxr")
             actions_taken.append(f"Resampled {metrics.sample_rate:,} Hz -> 48,000 Hz using soxr.")
         else:
             filter_args.extend(["-ar", "48000"])
             actions_taken.append(f"Resampled {metrics.sample_rate:,} Hz -> 48,000 Hz using swr.")
+
+    # User-selected speed adjustment (0.5x - 2.0x)
+    if has_speed:
+        af_filters.append(f"atempo={options.speed:.3f}")
+        actions_taken.append(f"Adjusted playback speed to {options.speed:.2f}x.")
+
+    if af_filters:
+        filter_args.extend(["-af", ",".join(af_filters)])
 
     # Step 3: Channels not in {1, 2, 3, 6} -> downmix to stereo
     if metrics.channels not in ROBLOX_ALLOWED_CHANNELS:
@@ -563,8 +575,8 @@ def _process_single_segment(
             actions_taken.append(f"Kept lossless codec ({codec_args[1]}).")
             return candidate, actions_taken
         candidate.unlink(missing_ok=True)
-    elif format_ok and metrics.size_bytes < ROBLOX_MAX_SIZE_BYTES and (not sr_ok or not ch_ok):
-        # Lossy format (mp3/ogg) needed resample or downmix; keep same codec at high quality
+    elif format_ok and metrics.size_bytes < ROBLOX_MAX_SIZE_BYTES and (not sr_ok or not ch_ok or has_speed):
+        # Lossy format (mp3/ogg) needed resample, downmix, or speed change; keep same codec at high quality
         codec_args = ["-c:a", "libmp3lame", "-q:a", "0"] if orig_ext == ".mp3" else ["-c:a", "libvorbis", "-q:a", "8"]
         candidate = work_dir / f"{out_stem}{orig_ext}"
         _run_ffmpeg([
@@ -577,7 +589,7 @@ def _process_single_segment(
             str(candidate),
         ])
         if candidate.stat().st_size < ROBLOX_MAX_SIZE_BYTES:
-            actions_taken.append(f"Re-encoded with {codec_args[1]} after channel/sample-rate adjustment.")
+            actions_taken.append(f"Re-encoded with {codec_args[1]}.")
             return candidate, actions_taken
         candidate.unlink(missing_ok=True)
 
@@ -597,11 +609,12 @@ def _process_single_segment(
 
 def _validate_duration_options(duration_s: float, options: ConvertOptions) -> list[tuple[float, float]] | None:
     """Validate trim/split choices when duration >= 420s (or when user explicitly chooses trim/split)."""
-    if duration_s >= ROBLOX_MAX_DURATION_S and options.duration_mode == "none":
+    effective_full = duration_s / options.speed
+    if effective_full >= ROBLOX_MAX_DURATION_S and options.duration_mode == "none":
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
-                f"Audio duration ({duration_s:.1f}s) is 7 minutes or longer. "
+                f"Audio duration ({effective_full:.1f}s) is 7 minutes or longer. "
                 "Choose 'trim' (start/end < 420s) or 'split' (split points with each part < 420s)."
             ),
         )
@@ -611,18 +624,20 @@ def _validate_duration_options(duration_s: float, options: ConvertOptions) -> li
 
     if options.duration_mode == "trim":
         start = options.trim_start if options.trim_start is not None else 0.0
-        end = options.trim_end
-        if end is None or end <= start or end > duration_s + 0.05:
+        end = options.trim_end if options.trim_end is not None else duration_s
+        if end <= start or end > duration_s + 0.05:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Invalid trim range: ensure 0 <= trim_start < trim_end <= duration.",
             )
         end = min(end, duration_s)
-        if (end - start) >= ROBLOX_MAX_DURATION_S:
+        if ((end - start) / options.speed) >= ROBLOX_MAX_DURATION_S:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Trimmed selection must be strictly under 7 minutes (420 seconds).",
+                detail="Resulting trimmed duration must be strictly under 7 minutes (420 seconds).",
             )
+        if start <= 0.01 and abs(end - duration_s) <= 0.05:
+            return None
         return [(start, end)]
 
     if options.duration_mode == "split":
@@ -639,10 +654,10 @@ def _validate_duration_options(duration_s: float, options: ConvertOptions) -> li
             prev = p
         bounds.append((prev, duration_s))
         for idx, (s, e) in enumerate(bounds, start=1):
-            if (e - s) >= ROBLOX_MAX_DURATION_S:
+            if ((e - s) / options.speed) >= ROBLOX_MAX_DURATION_S:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=f"Split part {idx} ({e - s:.1f}s) is >= 420s. Add another split point.",
+                    detail=f"Split part {idx} ({(e - s) / options.speed:.1f}s) is >= 420s. Add another split point.",
                 )
         return bounds
 
@@ -691,6 +706,7 @@ def convert_job(
             all(r.passed for r in evaluate_rules(before_metrics, orig_ext))
             and not options.strip_metadata
             and bounds is None
+            and abs(options.speed - 1.0) <= 1e-3
             and before_metrics.audio_stream_count == 1
         )
         message = (
