@@ -45,6 +45,7 @@ class ConvertOptions(BaseModel):
     trim_start: float | None = Field(default=None, ge=0.0)
     trim_end: float | None = Field(default=None, gt=0.0)
     split_points: list[float] | None = None
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
 
 
 class ConvertRequest(BaseModel):
