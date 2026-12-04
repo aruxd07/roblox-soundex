@@ -453,6 +453,125 @@
       color: #cbd5e1;
       font-size: 0.88rem;
     }
+
+    /* Trim & Speed Studio Bar */
+    .studio-panel {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .studio-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .studio-readout {
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .dual-range-box {
+      position: relative;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      margin: 6px 0 10px;
+    }
+    .dual-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .dual-fill {
+      position: absolute;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      pointer-events: none;
+    }
+    .dual-range-box input[type="range"] {
+      position: absolute;
+      width: 100%;
+      margin: 0;
+      background: transparent;
+      pointer-events: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .dual-range-box input[type="range"]::-webkit-slider-thumb {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      cursor: grab;
+    }
+    .dual-range-box input[type="range"]::-moz-range-thumb {
+      pointer-events: auto;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid var(--accent);
+      cursor: grab;
+    }
+    .speed-row {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .speed-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 8px 0;
+      cursor: pointer;
+    }
+    .speed-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .pill-chip {
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-chip:hover, .pill-chip.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .live-preview-bar {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .live-preview-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
   </style>
 </head>
 <body>
@@ -538,26 +657,70 @@
         <ul class="plan-list" id="planList"></ul>
       </div>
 
-      <!-- Duration >= 420s Choice Panel -->
-      <div class="duration-panel hidden" id="durationPanel">
-        <strong>Duration &ge; 7 minutes (420s) — Explicit Choice Required</strong>
-        <p style="margin: 4px 0 8px; font-size: 0.85rem; color: #fde68a;">
-          Roblox Soundex never silently cuts audio. Choose how to handle the length:
-        </p>
-        <div class="mode-tabs">
-          <button type="button" class="btn btn-secondary" id="modeTrimBtn">Trim Range</button>
-          <button type="button" class="btn btn-secondary" id="modeSplitBtn">Split Into Parts</button>
+      <!-- Trim & Speed Studio Bar (always available & synced with preview) -->
+      <div class="studio-panel" id="studioPanel">
+        <div class="studio-header">
+          <strong style="font-size: 0.95rem;">Trim &amp; Speed Studio (Synced Preview)</strong>
+          <span class="studio-readout" id="studioReadout">Selection: 0.0s &rarr; 0.0s &bull; 1.00x</span>
         </div>
 
-        <div id="trimInputs" class="input-grid hidden">
+        <div class="dual-range-box">
+          <div class="dual-track"></div>
+          <div class="dual-fill" id="trimFill"></div>
+          <input type="range" id="trimStartSlider" min="0" max="100" step="0.1" value="0" aria-label="Trim start slider" />
+          <input type="range" id="trimEndSlider" min="0" max="100" step="0.1" value="100" aria-label="Trim end slider" />
+        </div>
+
+        <div id="trimInputs" class="input-grid">
           <div class="field">
             <label for="trimStart">Start Time (seconds)</label>
             <input type="number" id="trimStart" min="0" step="0.1" value="0" />
           </div>
           <div class="field">
-            <label for="trimEnd">End Time (seconds, &lt; 420s span)</label>
-            <input type="number" id="trimEnd" min="1" step="0.1" value="415" />
+            <label for="trimEnd">End Time (seconds)</label>
+            <input type="number" id="trimEnd" min="0.5" step="0.1" value="0" />
           </div>
+        </div>
+
+        <div class="speed-row">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <label for="speedSlider" style="font-size:0.84rem;color:var(--muted);">Playback Speed</label>
+            <strong id="speedValueLabel" style="font-size:0.88rem;color:var(--accent);">1.00x</strong>
+          </div>
+          <input type="range" id="speedSlider" class="speed-slider" min="0.5" max="2.0" step="0.05" value="1.0" />
+          <div class="speed-pills" id="speedPills">
+            <button type="button" class="pill-chip" data-speed="0.75">0.75x</button>
+            <button type="button" class="pill-chip active" data-speed="1">1.00x</button>
+            <button type="button" class="pill-chip" data-speed="1.25">1.25x</button>
+            <button type="button" class="pill-chip" data-speed="1.5">1.50x</button>
+            <button type="button" class="pill-chip" data-speed="2">2.00x</button>
+          </div>
+        </div>
+
+        <div class="live-preview-bar">
+          <div class="live-preview-actions">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <button type="button" class="btn btn-secondary" id="playSelectionBtn" style="padding:6px 12px;font-size:0.82rem;">&#9654; Play Selection</button>
+              <label class="check-label" style="font-size:0.8rem;">
+                <input type="checkbox" id="loopSelectionCheck" checked />
+                <span>Loop trimmed range</span>
+              </label>
+            </div>
+            <span style="font-size:0.78rem;color:var(--muted);">Live preview reflects trim &amp; speed</span>
+          </div>
+          <audio id="livePreviewAudio" controls preload="metadata"></audio>
+        </div>
+      </div>
+
+      <!-- Duration >= 420s Choice Panel -->
+      <div class="duration-panel hidden" id="durationPanel">
+        <strong>Duration &ge; 7 minutes (420s) — Explicit Choice Required</strong>
+        <p style="margin: 4px 0 8px; font-size: 0.85rem; color: #fde68a;">
+          Roblox Soundex never silently cuts audio. Use the Trim &amp; Speed bar above (output &lt; 420s) or split into parts:
+        </p>
+        <div class="mode-tabs">
+          <button type="button" class="btn btn-secondary" id="modeTrimBtn">Use Trim &amp; Speed</button>
+          <button type="button" class="btn btn-secondary" id="modeSplitBtn">Split Into Parts</button>
         </div>
 
         <div id="splitInputs" class="hidden">
@@ -627,6 +790,9 @@
       analysis: null,
       result: null,
       durationMode: "none",
+      speed: 1.0,
+      trimStart: 0,
+      trimEnd: 0,
     };
 
     const el = (id) => document.getElementById(id);
@@ -641,6 +807,12 @@
     const analysisCard = el("analysisCard");
     const resultCard = el("resultCard");
     const durationPanel = el("durationPanel");
+    const liveAudio = el("livePreviewAudio");
+    const trimStartSlider = el("trimStartSlider");
+    const trimEndSlider = el("trimEndSlider");
+    const trimStartInput = el("trimStart");
+    const trimEndInput = el("trimEnd");
+    const speedSlider = el("speedSlider");
 
     function showError(msg) {
       globalAlert.textContent = msg;
@@ -767,11 +939,26 @@
         planList.appendChild(li);
       });
 
+      const dur = data.metrics.duration_s;
+      state.speed = 1.0;
+      state.trimStart = 0;
+      state.trimEnd = data.requires_duration_choice ? Math.min(415, dur) : dur;
+
+      trimStartSlider.max = dur.toFixed(1);
+      trimEndSlider.max = dur.toFixed(1);
+      trimStartInput.max = dur.toFixed(1);
+      trimEndInput.max = dur.toFixed(1);
+      speedSlider.value = "1.0";
+      document.querySelectorAll("#speedPills .pill-chip").forEach((c) => {
+        c.classList.toggle("active", parseFloat(c.dataset.speed) === 1.0);
+      });
+
+      liveAudio.src = `/api/source/${data.job_id}`;
+      liveAudio.playbackRate = 1.0;
+      syncStudioUI();
+
       if (data.requires_duration_choice) {
         durationPanel.classList.remove("hidden");
-        const dur = data.metrics.duration_s;
-        el("trimStart").value = "0";
-        el("trimEnd").value = Math.min(415, Math.floor(dur)).toString();
         // Auto-suggest equal split points < 415s
         const parts = Math.ceil(dur / 400);
         const pts = [];
@@ -786,9 +973,42 @@
       analysisCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
+    function fmtTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(1).padStart(4, "0");
+      return `${m}:${s}`;
+    }
+
+    function syncStudioUI() {
+      if (!state.analysis) return;
+      const dur = state.analysis.metrics.duration_s || 1;
+      state.trimStart = Math.max(0, Math.min(state.trimStart, dur - 0.5));
+      state.trimEnd = Math.max(state.trimStart + 0.5, Math.min(state.trimEnd, dur));
+
+      trimStartSlider.value = state.trimStart.toFixed(1);
+      trimEndSlider.value = state.trimEnd.toFixed(1);
+      trimStartInput.value = state.trimStart.toFixed(1);
+      trimEndInput.value = state.trimEnd.toFixed(1);
+
+      const leftPct = (state.trimStart / dur) * 100;
+      const widthPct = ((state.trimEnd - state.trimStart) / dur) * 100;
+      el("trimFill").style.left = `${leftPct}%`;
+      el("trimFill").style.width = `${widthPct}%`;
+
+      const outDur = (state.trimEnd - state.trimStart) / state.speed;
+      el("speedValueLabel").textContent = `${state.speed.toFixed(2)}x`;
+      el("studioReadout").textContent =
+        `Selection: ${fmtTime(state.trimStart)} → ${fmtTime(state.trimEnd)} • Output: ${fmtTime(outDur)} (${state.speed.toFixed(2)}x)`;
+
+      liveAudio.playbackRate = state.speed;
+      if (liveAudio.currentTime < state.trimStart || liveAudio.currentTime > state.trimEnd) {
+        liveAudio.currentTime = state.trimStart;
+      }
+    }
+
     function setDurationMode(mode) {
       state.durationMode = mode;
-      el("trimInputs").classList.toggle("hidden", mode !== "trim");
+      el("studioPanel").classList.toggle("hidden", mode === "split");
       el("splitInputs").classList.toggle("hidden", mode !== "split");
       el("modeTrimBtn").className = mode === "trim" ? "btn btn-primary" : "btn btn-secondary";
       el("modeSplitBtn").className = mode === "split" ? "btn btn-primary" : "btn btn-secondary";
@@ -796,23 +1016,33 @@
 
     async function runConversion() {
       clearError();
-      if (!state.jobId) return;
+      if (!state.jobId || !state.analysis) return;
+
+      const dur = state.analysis.metrics.duration_s;
+      const isTrimmed = state.trimStart > 0.05 || state.trimEnd < dur - 0.05;
+      let effectiveMode = state.durationMode;
+      if (effectiveMode !== "split") {
+        effectiveMode = (isTrimmed || state.analysis.requires_duration_choice) ? "trim" : "none";
+      }
 
       const options = {
         strip_metadata: stripMetadataCheck.checked,
-        duration_mode: state.durationMode,
+        duration_mode: effectiveMode,
+        speed: state.speed,
       };
 
-      if (state.durationMode === "trim") {
-        options.trim_start = parseFloat(el("trimStart").value || "0");
-        options.trim_end = parseFloat(el("trimEnd").value || "0");
-      } else if (state.durationMode === "split") {
+      if (effectiveMode === "trim") {
+        options.trim_start = state.trimStart;
+        options.trim_end = state.trimEnd;
+      } else if (effectiveMode === "split") {
         const raw = el("splitPoints").value
           .split(",")
           .map((s) => parseFloat(s.trim()))
           .filter((n) => !Number.isNaN(n) && n > 0);
         options.split_points = raw;
       }
+
+      liveAudio.pause();
 
       el("convertBtn").disabled = true;
       el("fabConvert").disabled = true;
@@ -910,6 +1140,11 @@
       state.analysis = null;
       state.result = null;
       state.durationMode = "none";
+      state.speed = 1.0;
+      state.trimStart = 0;
+      state.trimEnd = 0;
+      liveAudio.pause();
+      liveAudio.removeAttribute("src");
       fileInput.value = "";
       el("dropTitle").textContent = "Drop your audio file here or click to browse";
       analysisCard.classList.add("hidden");
@@ -943,6 +1178,61 @@
     el("modeSplitBtn").addEventListener("click", () => setDurationMode("split"));
     el("convertBtn").addEventListener("click", runConversion);
     el("resetBtn").addEventListener("click", resetAll);
+
+    // Trim & Speed Studio events synced with live preview
+    trimStartSlider.addEventListener("input", () => {
+      state.trimStart = Math.min(parseFloat(trimStartSlider.value), state.trimEnd - 0.5);
+      syncStudioUI();
+    });
+    trimEndSlider.addEventListener("input", () => {
+      state.trimEnd = Math.max(parseFloat(trimEndSlider.value), state.trimStart + 0.5);
+      syncStudioUI();
+    });
+    trimStartInput.addEventListener("change", () => {
+      state.trimStart = parseFloat(trimStartInput.value || "0");
+      syncStudioUI();
+    });
+    trimEndInput.addEventListener("change", () => {
+      state.trimEnd = parseFloat(trimEndInput.value || "0");
+      syncStudioUI();
+    });
+    speedSlider.addEventListener("input", () => {
+      state.speed = parseFloat(speedSlider.value);
+      document.querySelectorAll("#speedPills .pill-chip").forEach((c) => {
+        c.classList.toggle("active", Math.abs(parseFloat(c.dataset.speed) - state.speed) < 0.01);
+      });
+      syncStudioUI();
+    });
+    document.querySelectorAll("#speedPills .pill-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        state.speed = parseFloat(chip.dataset.speed);
+        speedSlider.value = state.speed.toString();
+        document.querySelectorAll("#speedPills .pill-chip").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        syncStudioUI();
+      });
+    });
+    el("playSelectionBtn").addEventListener("click", () => {
+      liveAudio.currentTime = state.trimStart;
+      liveAudio.playbackRate = state.speed;
+      liveAudio.play().catch(() => {});
+    });
+    liveAudio.addEventListener("play", () => {
+      liveAudio.playbackRate = state.speed;
+      if (liveAudio.currentTime < state.trimStart || liveAudio.currentTime >= state.trimEnd) {
+        liveAudio.currentTime = state.trimStart;
+      }
+    });
+    liveAudio.addEventListener("timeupdate", () => {
+      if (state.trimEnd > 0 && liveAudio.currentTime >= state.trimEnd) {
+        if (el("loopSelectionCheck").checked) {
+          liveAudio.currentTime = state.trimStart;
+        } else {
+          liveAudio.pause();
+          liveAudio.currentTime = state.trimStart;
+        }
+      }
+    });
 
     // Floating dock actions
     el("fabUpload").addEventListener("click", () => fileInput.click());
